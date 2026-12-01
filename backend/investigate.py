@@ -13,6 +13,7 @@ How it works (your principle: AI investigates, code validates, data is evidence)
   3. The local model only WRITES the report from those facts.
   4. Code then checks that the numbers in the report appear in the facts.
 """
+import os
 import json
 import re
 import sys
@@ -21,7 +22,7 @@ from statistics import mean
 from urllib import error, parse, request
 
 API = "http://127.0.0.1:8000"
-OLLAMA = "http://localhost:11434/api/chat"
+OLLAMA = os.getenv("OLLAMA_URL", "http://localhost:11434/api/chat")
 MODEL = "llama3.1:8b"
 ROOT = Path(r"C:\Users\lavan\AI-Operations-Intelligence")
 

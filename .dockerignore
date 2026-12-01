@@ -1,0 +1,11 @@
+.git
+.github
+ci-test
+venv
+.venv
+__pycache__
+*.pyc
+data/raw
+frontend/node_modules
+.env
+frontend
