@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NovaFlow Live</title>
+<style>
+:root{color-scheme:light;--bg:#f4f6fb;--card:#fff;--text:#172033;--mute:#667089;--line:#e2e6f0;--ok:#0f8a5f;--bad:#c8323f;--accent:#4655d4}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0f1320;--card:#181e2e;--text:#e8ebf5;--mute:#98a1b8;--line:#2a3247;--ok:#3ccf93;--bad:#ff6b76;--accent:#8c98ff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,sans-serif}
+main{max-width:980px;margin:auto;padding:24px 16px}
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+h1{font-size:22px;margin:0}h2{font-size:16px;margin:28px 0 10px}
+.pill{border:1px solid currentColor;border-radius:99px;padding:4px 14px;font-weight:600;color:var(--mute)}
+.ok{color:var(--ok)}.bad{color:var(--bad)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:20px}
+.card,details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.label{color:var(--mute);font-size:13px}.num{font-size:34px;font-weight:700}
+svg{width:100%;height:140px;display:block}
+details{margin-bottom:10px}summary{cursor:pointer;font-weight:600}
+pre{white-space:pre-wrap;font:inherit;margin:12px 0 0;border-top:1px solid var(--line);padding-top:12px}
+</style>
+<main>
+<header>
+  <div><h1>NovaFlow Operations</h1><div class="label">Live payment monitoring (simulated data)</div></div>
+  <span id="status" class="pill">Connecting</span>
+</header>
+<div class="grid">
+  <div class="card"><div class="label">Failure rate, last 60 s</div><div class="num" id="rate">-</div></div>
+  <div class="card"><div class="label">Payments, last 60 s</div><div class="num" id="total">-</div></div>
+  <div class="card"><div class="label">Failed, last 60 s</div><div class="num" id="failed">-</div></div>
+</div>
+<h2>Failure rate since this page was opened</h2>
+<div class="card">
+  <svg viewBox="0 0 600 100" preserveAspectRatio="none"><polyline id="chart" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
+  <div class="label" id="scale"></div>
+</div>
+<h2>Recent incidents</h2>
+<div id="list" class="label">No incidents yet.</div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const history = [], opened = new Set();
+let lastDrawn = "";
+function setStatus(text, cls) { $("status").textContent = text; $("status").className = "pill " + cls; }
+
+function drawIncidents(incidents) {
+  const key = JSON.stringify(incidents);
+  if (!incidents.length || key === lastDrawn) return;
+  lastDrawn = key;
+  $("list").className = "";
+  $("list").replaceChildren(...incidents.map((i, n) => {
+    const box = document.createElement("details");
+    const title = document.createElement("summary");
+    const body = document.createElement("pre");
+    title.textContent = "Incident " + i.id + " · " + (i.resolved_at ? "Resolved" : "Open") +
+      " · " + new Date(i.started_at).toLocaleString();
+    title.className = i.resolved_at ? "ok" : "bad";
+    body.textContent = i.report || "Report not ready yet.";
+    box.open = n === 0 || opened.has(i.id);
+    box.ontoggle = () => box.open ? opened.add(i.id) : opened.delete(i.id);
+    box.append(title, body);
+    return box;
+  }));
+}
+
+async function refresh() {
+  try {
+    const res = await fetch("/live/status");
+    if (!res.ok) throw new Error();
+    const d = await res.json();
+    const rate = d.total ? 100 * d.failed / d.total : 0;
+    $("rate").textContent = d.total ? rate.toFixed(1) + "%" : "-";
+    $("total").textContent = d.total;
+    $("failed").textContent = d.failed;
+    if (d.incidents.some(i => !i.resolved_at)) setStatus("Incident open", "bad");
+    else if (d.total) setStatus("Normal", "ok");
+    else setStatus("No traffic", "");
+    history.push(rate);
+    if (history.length > 120) history.shift();
+    const max = Math.max(10, ...history);
+    $("chart").setAttribute("points", history.map((v, n) => (n * 600 / 119) + "," + (98 - v / max * 96)).join(" "));
+    $("scale").textContent = "Top of chart = " + max.toFixed(0) + "%";
+    drawIncidents(d.incidents);
+  } catch {
+    setStatus("Server unreachable", "bad");
+  }
+  setTimeout(refresh, 5000);
+}
+refresh();
+</script>
+</html>
