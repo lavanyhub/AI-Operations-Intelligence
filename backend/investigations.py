@@ -28,6 +28,7 @@ MONTH_RE = re.compile(r"^20\d\d-(0[1-9]|1[0-2])$")
 router = APIRouter()
 _jobs = {}
 _lock = threading.Lock()
+DEMO_MODE = os.getenv("DEMO_MODE") == "1"
 
 
 class StartRequest(BaseModel):
@@ -88,6 +89,8 @@ def _public(job):
 
 @router.post("/investigations")
 def start_investigation(req: StartRequest):
+    if DEMO_MODE:
+        raise HTTPException(503, "Live runs are turned off in this online demo (they need the local AI model). Saved investigation reports are listed on this page.")
     if not MONTH_RE.match(req.month):
         raise HTTPException(422, "month must look like 2026-10")
     with _lock:
@@ -118,3 +121,22 @@ def get_investigation(job_id: str):
     if not job:
         raise HTTPException(404, "No such investigation")
     return _public(job)
+
+
+
+def _load_saved_runs():
+    for path in sorted((ROOT / "reports").glob("investigation_*_graph.md")):
+        month = path.name[len("investigation_"):-len("_graph.md")]
+        if not MONTH_RE.match(month):
+            continue
+        saved = path.stat().st_mtime
+        job = {"id": "saved-" + month, "month": month, "status": "done",
+               "started_at": saved, "finished_at": saved, "lines": [],
+               "report": None, "checks": None, "passed": None, "attempts": None,
+               "trace": [], "facts": None, "error": None}
+        job.update(_parse_report(path.read_text(encoding="utf-8")))
+        _jobs[job["id"]] = job
+
+
+if DEMO_MODE:
+    _load_saved_runs()

@@ -1,4 +1,6 @@
 import os
+from pathlib import Path
+from fastapi.staticfiles import StaticFiles
 
 import numpy as np
 import psycopg
@@ -37,7 +39,7 @@ app.add_middleware(CORSMiddleware,
 app.include_router(investigations_router)
 
 
-@app.get("/")
+@app.get("/health")
 def health_check():
     return {"status": "ok"}
 
@@ -156,3 +158,9 @@ def documents_by_month(month: str = Query(..., pattern=r"^\d{4}-\d{2}$")):
         WHERE strpos(doc_path, %s) > 0
         ORDER BY doc_path, chunk_index
     """, (key,))
+
+# Serve the built dashboard (frontend/dist) from the same address as the API.
+# This goes last, so every API route above is matched first.
+DIST = Path(__file__).resolve().parent.parent / "frontend" / "dist"
+if DIST.is_dir():
+    app.mount("/", StaticFiles(directory=DIST, html=True), name="dashboard")
