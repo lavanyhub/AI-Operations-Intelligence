@@ -83,6 +83,8 @@ def main():
         conn.execute(CREATE_TABLE)
         print("Detector running. Ctrl+C to stop.")
         while True:
+            conn.execute("DELETE FROM live_payments "
+                         "WHERE event_time < now() - interval '1 day'")
             check(conn)
             time.sleep(10)
 

@@ -1,0 +1,43 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment: {POSTGRES_DB: novaflow, POSTGRES_USER: novaflow, POSTGRES_PASSWORD: "${DB_PASSWORD}"}
+    volumes: ["dbdata:/var/lib/postgresql/data"]
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U novaflow"], interval: 5s, retries: 20}
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+  web:
+    ports: ["80:8000"]
+    build: {context: .., dockerfile: deploy/Dockerfile}
+    command: uvicorn deploy.web:app --host 0.0.0.0 --port 8000
+    restart: unless-stopped
+    environment: {DB_HOST: db, DB_PORT: "5432", DB_NAME: novaflow, DB_USER: novaflow, DB_PASSWORD: "${DB_PASSWORD}", REDIS_HOST: redis}
+    depends_on: {db: {condition: service_healthy}, redis: {condition: service_started}}
+  worker:
+    build: {context: .., dockerfile: deploy/Dockerfile}
+    command: python worker/event_worker.py
+    restart: unless-stopped
+    environment: {DB_HOST: db, DB_PORT: "5432", DB_NAME: novaflow, DB_USER: novaflow, DB_PASSWORD: "${DB_PASSWORD}", REDIS_HOST: redis}
+    depends_on: {db: {condition: service_healthy}, redis: {condition: service_started}}
+  detector:
+    build: {context: .., dockerfile: deploy/Dockerfile}
+    command: python worker/detector.py
+    restart: unless-stopped
+    environment: {DB_HOST: db, DB_PORT: "5432", DB_NAME: novaflow, DB_USER: novaflow, DB_PASSWORD: "${DB_PASSWORD}", REDIS_HOST: redis}
+    depends_on: {db: {condition: service_healthy}, redis: {condition: service_started}}
+  investigator:
+    build: {context: .., dockerfile: deploy/Dockerfile}
+    command: python worker/investigator.py
+    restart: unless-stopped
+    environment: {DB_HOST: db, DB_PORT: "5432", DB_NAME: novaflow, DB_USER: novaflow, DB_PASSWORD: "${DB_PASSWORD}", REDIS_HOST: redis}
+    depends_on: {db: {condition: service_healthy}, redis: {condition: service_started}}
+  simulator:
+    build: {context: .., dockerfile: deploy/Dockerfile}
+    command: python simulator/event_generator.py auto
+    restart: unless-stopped
+    environment: {DB_HOST: db, DB_PORT: "5432", DB_NAME: novaflow, DB_USER: novaflow, DB_PASSWORD: "${DB_PASSWORD}", REDIS_HOST: redis}
+    depends_on: {db: {condition: service_healthy}, redis: {condition: service_started}}
+volumes:
+  dbdata:

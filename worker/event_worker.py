@@ -30,7 +30,7 @@ ON CONFLICT (event_id) DO NOTHING
 
 def main():
     load_dotenv()
-    r = redis.Redis(host="localhost", port=6379, decode_responses=True)
+    r = redis.Redis(host=os.getenv("REDIS_HOST", "localhost"), port=6379, decode_responses=True)
     try:
         r.xgroup_create(STREAM, GROUP, id="0", mkstream=True)
     except redis.ResponseError as error:

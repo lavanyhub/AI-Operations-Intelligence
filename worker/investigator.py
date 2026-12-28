@@ -98,10 +98,13 @@ def build_graph():
 
 def investigate(conn, incident_id, started):
     facts = get_facts(conn, started)
-    result = build_graph().invoke(
-        {"facts": facts, "text": "", "attempts": 0, "ok": False})
-    analysis = result["text"] if result["ok"] else (
-        "The model's text contained unsupported numbers, so it was left out.")
+    try:
+        result = build_graph().invoke(
+            {"facts": facts, "text": "", "attempts": 0, "ok": False})
+        analysis = result["text"] if result["ok"] else (
+            "The model's text contained unsupported numbers, so it was left out.")
+    except OSError:
+        analysis = "AI analysis is not available here. The model runs locally."
     report = f"INCIDENT {incident_id}\n\nEvidence:\n{facts}\n\nAnalysis:\n{analysis}"
     conn.execute("INSERT INTO live_reports (incident_id, report) VALUES (%s, %s)",
                  (incident_id, report))
