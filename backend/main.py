@@ -37,6 +37,11 @@ app.add_middleware(CORSMiddleware,
                    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
                    allow_methods=["*"], allow_headers=["*"])
 app.include_router(investigations_router)
+try:
+    from backend.live import router as live_router
+except ImportError:
+    from live import router as live_router
+app.include_router(live_router)
 
 
 @app.get("/health")
