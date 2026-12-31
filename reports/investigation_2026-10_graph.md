@@ -1,15 +1,15 @@
 **FINDING**
-Customer cancellations increased in 2026-10, with 1659 cancellations against a normal 1193.3 per month, a 39.0% increase. This increase is linked to the payment gateway problems after the October 1 release.
+Customer cancellations increased in 2026-10, with 1,659 cancellations against a normal 1,193.3 per month, a 39.0% increase linked to the payment gateway problems after the October 1 release.
 
 **EVIDENCE**
-• Cancellations that came after a failed payment increased by 518.2, which equals 111.3% of the total increase of 465.7. This is because cancellations without a failed payment fell from a normal 957.6 to 905.
-• The payment failure rate was 6.0% against a normal 2.1%, with 2358 failed payments against a normal 807.6.
-• Failures with reason gateway_timeout increased to 1506 this month, against 0 in a normal month.
+• Cancellations that came after a failed payment increased by 518.2, which equals 111.3% of the total increase of 465.7, because cancellations without a failed payment fell from a normal 957.6 to 905.
+• The payment failure rate was 6.0% against a normal 2.1%, with 2,358 failed payments against a normal 807.6.
+• Failures with reason gateway_timeout increased to 1,506 this month, against 0 in a normal month.
 • Payment tickets rose by 187.3% to 931 against a normal 324.
-• No other ticket category changed by more than 7.7%, including pricing (0.6% change).
+• No other ticket category changed by more than 7.7%, including pricing (0.6%).
 
 **ANALYSIS**
-The evidence suggests that the payment gateway problems after the October 1 release led to an increase in cancellations, particularly those linked to failed payments. The preliminary root cause of the payment gateway failures was a shorter request timeout than the gateway needs to respond under load (INC-007). The likely explanation is that requests were cancelled before the gateway could confirm them. After a failed payment, cancellations increased by 518.2, which is a significant portion of the total increase. This is an association, not proof of cause. The data is synthetic and cleaner than real company data. The assumption is that "after a failed payment" means a failed payment in the 14 days before cancelling.
+The evidence suggests that the payment gateway problems after the October 1 release led to an increase in cancellations, particularly those linked to failed payments. The preliminary root cause of the payment gateway failures was a shorter request timeout than the gateway needs to respond under load (INC-007). The likely explanation is that the new integration used a shorter request timeout than the gateway needs to respond under load (INC-007). The increase in cancellations after a failed payment is consistent with the payment gateway problems. Note that "after a failed payment" means a failed payment in the 14 days before cancelling, and this window is an assumption. This is an association, not proof of cause. The data is synthetic and cleaner than real company data.
 
 **CONFIDENCE**
 The confidence in this finding is High, as the following checks passed:
@@ -25,14 +25,19 @@ Based on the follow-up actions in the incident reports, the following actions ar
 - Add a gateway timeout check to the release checklist (INC-007).
 
 ---
-Checks after 1 attempt(s): Final report passed all checks.
+Checks after 3 attempt(s): Final report still has problems:
+- State that 'after a failed payment' means a failed payment in the 14 days before cancelling, and that this window is an assumption.
 
 Run trace:
 - gather_evidence: 6 endpoints read, month 2026-10
 - calculate: confidence High
 - find_documents: 11 excerpts
 - write: attempt 1
-- check: clean
+- check: 1 problem(s)
+- revise: sent the problems back to the model
+- write: attempt 2
+- revise: sent the problems back to the model
+- write: attempt 3
 
 Facts used:
 ```json

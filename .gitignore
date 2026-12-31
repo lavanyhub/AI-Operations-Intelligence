@@ -6,3 +6,6 @@ venv/
 __pycache__/
 node_modules/
 ci-test/
+frontend/dist/
+data/index/
+*.dump

@@ -1,0 +1,199 @@
+{
+  "run_id": "2026-10_20261117-154229",
+  "saved_at": "2026-11-17T15:42:29",
+  "month": "2026-10",
+  "model": "llama3.1:8b",
+  "code_version": {
+    "git_commit": "2c5a83f",
+    "uncommitted_changes": true
+  },
+  "confidence": {
+    "label": "High",
+    "checks_passed": [
+      "payment-linked cancellations explain at least half of the increase",
+      "a failure reason that never appeared before showed up this month",
+      "payment tickets rose by at least 50%",
+      "a payment-related incident started this month"
+    ],
+    "checks_failed": []
+  },
+  "facts": {
+    "month": "2026-10",
+    "baseline": "2026-01 to 2026-09 (average of 9 months)",
+    "cancellations": {
+      "this_month": 1659,
+      "baseline_avg": 1193.3,
+      "increase": 465.7,
+      "increase_pct": 39.0,
+      "previous_month": 1230
+    },
+    "cancellations_after_failed_payment": {
+      "this_month": 754,
+      "baseline_avg": 235.8,
+      "increase": 518.2,
+      "share_of_total_increase_pct": 111.3,
+      "note": "Over 100% because cancellations NOT preceded by a failed payment were slightly lower than usual, so payment-linked cancellations rose by more than the total increase."
+    },
+    "cancellations_without_failed_payment": {
+      "this_month": 905,
+      "baseline_avg": 957.6
+    },
+    "payment_failures": {
+      "fail_pct_this_month": 6.0,
+      "fail_pct_baseline_avg": 2.1,
+      "failed_this_month": 2358,
+      "failed_baseline_avg": 807.6,
+      "gateway_timeout_this_month": 1506,
+      "gateway_timeout_baseline_avg": 0
+    },
+    "tickets_by_category": {
+      "account": {
+        "this_month": 225,
+        "baseline_avg": 230.4,
+        "change_pct": -2.4
+      },
+      "billing": {
+        "this_month": 235,
+        "baseline_avg": 227.4,
+        "change_pct": 3.3
+      },
+      "feature_request": {
+        "this_month": 343,
+        "baseline_avg": 326.2,
+        "change_pct": 5.1
+      },
+      "payment": {
+        "this_month": 931,
+        "baseline_avg": 324,
+        "change_pct": 187.3
+      },
+      "pricing": {
+        "this_month": 334,
+        "baseline_avg": 332.1,
+        "change_pct": 0.6
+      },
+      "technical": {
+        "this_month": 364,
+        "baseline_avg": 337.9,
+        "change_pct": 7.7
+      }
+    },
+    "incidents_this_month": [
+      {
+        "id": "INC-007",
+        "service": "payment_gateway",
+        "severity": "critical",
+        "start": "2026-10-01T09:00:00",
+        "end": "2026-10-01T13:00:00",
+        "description": "Payment gateway failures after deployment; 4 hour outage"
+      },
+      {
+        "id": "INC-008",
+        "service": "payment_gateway",
+        "severity": "high",
+        "start": "2026-10-02T08:00:00",
+        "end": "2026-10-14T18:00:00",
+        "description": "Intermittent payment gateway timeouts after hotfix"
+      }
+    ],
+    "confidence": {
+      "label": "High",
+      "checks_passed": [
+        "payment-linked cancellations explain at least half of the increase",
+        "a failure reason that never appeared before showed up this month",
+        "payment tickets rose by at least 50%",
+        "a payment-related incident started this month"
+      ],
+      "checks_failed": []
+    },
+    "key_statements": [
+      "Cancellations in 2026-10: 1659, against a normal 1193.3 per month. That is 465.7 more (39.0%).",
+      "Cancellations that came after a failed payment: 754, against a normal 235.8, an increase of 518.2.",
+      "That increase of 518.2 equals 111.3% of the total increase of 465.7. It is over 100% because cancellations without a failed payment fell from a normal 957.6 to 905.",
+      "Payment failure rate: 6.0% against a normal 2.1%. Failed payments: 2358 against a normal 807.6.",
+      "Failures with reason gateway_timeout: 1506 this month, against 0 in a normal month.",
+      "Payment tickets: 931 against a normal 324 (187.3% change).",
+      "No other ticket category changed by more than 7.7%, including pricing (0.6%).",
+      "Incident INC-007 (payment_gateway, critical) ran from 2026-10-01T09:00:00 to 2026-10-01T13:00:00: Payment gateway failures after deployment; 4 hour outage.",
+      "Incident INC-008 (payment_gateway, high) ran from 2026-10-02T08:00:00 to 2026-10-14T18:00:00: Intermittent payment gateway timeouts after hotfix."
+    ],
+    "required_numbers": [
+      1659,
+      39.0,
+      111.3,
+      1506,
+      6.0,
+      187.3
+    ],
+    "caveats": [
+      "'After a failed payment' means a failed payment in the 14 days before cancelling; this window is an assumption.",
+      "This shows association, not proof of cause.",
+      "The data is synthetic and cleaner than real company data."
+    ]
+  },
+  "excerpts_given_to_model": [
+    {
+      "document": "internal_reports/monthly_operations_2026_10_midmonth.md",
+      "text": "# Operations report - October 2026 (mid-month draft)\n\n- Payments processed so far this month: about 39,000 (6.0% failed)\n- Cancellations this month: 1,659\n- Incidents: INC-007 (critical) and INC-008 (high), both on the payment gateway\n- Notes: Engineering is still investigating the October 1 release. Support\n  reports a higher number of payment-related tickets than usual. No overall\n  conclusion has been reached about what is driving cancellation"
+    },
+    {
+      "document": "release_notes/release_2026_10.md",
+      "text": "# NovaFlow release notes - 2026-10-01\n\n- Payment gateway integration upgraded to the vendor's v2 API (new retry logic, shorter request timeout)\n- Minor dashboard fixes"
+    },
+    {
+      "document": "support_policies/payment_failures.md",
+      "text": "# Support policy: failed payments\n\n1. Check the status page and open incidents before replying. If a payment\n   gateway incident is open, tell the customer we are aware of the problem.\n2. Failed renewals are retried automatically up to 3 times over 7 days.\n3. A subscription stays active during a 7-day grace period after a failed renewal.\n4. If the customer's card is declined or expired, ask them to update it in\n   Billing settings.\n5. If the cust"
+    },
+    {
+      "document": "incident_reports/INC-007.md",
+      "text": "# Incident report INC-007\n## Summary\nAfter the October 1 release, which upgraded our payment gateway integration, card\npayments failed at a high rate for about four hours. Customers trying to pay or\nrenew during this window saw errors or timeouts at checkout."
+    },
+    {
+      "document": "incident_reports/INC-008.md",
+      "text": "# Incident report INC-008\n## Follow-up actions\n- Agree on a response-time commitment with the gateway vendor.\n- Add alerting on the payment failure rate."
+    },
+    {
+      "document": "incident_reports/INC-008.md",
+      "text": "# Incident report INC-008\n## Customer impact\nAn elevated share of payment attempts failed during this period. Support received\ntickets about payment errors and failed renewals."
+    },
+    {
+      "document": "incident_reports/INC-007.md",
+      "text": "# Incident report INC-007\n## Follow-up actions\n- Investigate remaining intermittent timeouts (see INC-008).\n- Review whether automatic payment retries ran as designed during the window.\n- Add a gateway timeout check to the release checklist."
+    },
+    {
+      "document": "incident_reports/INC-008.md",
+      "text": "# Incident report INC-008\n## Summary\nAfter the INC-007 rollback, the payment gateway kept timing out intermittently.\nA hotfix on October 2 reduced the problem but did not remove it. A permanent fix\nwas released on the evening of October 14."
+    },
+    {
+      "document": "incident_reports/INC-007.md",
+      "text": "# Incident report INC-007\n## Timeline\n- 08:30 Release 2026.10 deployed, including the new payment gateway integration.\n- 09:00 Alerts fired for a rising checkout error rate.\n- 09:20 Incident declared (severity: critical).\n- 11:10 The new timeout setting was identified as a suspect.\n- 12:40 The timeout setting was rolled back.\n- 13:00 Checkout error rate fell but did not return fully to normal."
+    },
+    {
+      "document": "support_policies/cancellations.md",
+      "text": "# Support policy: cancellation requests\n\n1. Ask the customer for the main reason for cancelling and record it.\n2. Offer a plan downgrade or a pause before processing the cancellation.\n3. Cancellations take effect at the end of the paid period unless the customer\n   asks otherwise.\n4. Never promise refunds for failed-payment cases. Escalate them to billing."
+    },
+    {
+      "document": "incident_reports/INC-007.md",
+      "text": "# Incident report INC-007\n## Preliminary root cause\nThe new integration used a shorter request timeout than the gateway needs to\nrespond under load. Requests were cancelled before the gateway could confirm them."
+    }
+  ],
+  "attempts": [
+    {
+      "attempt": 1,
+      "at": "2026-11-17T15:32:25",
+      "report": "**FINDING**\nCustomer cancellations increased in 2026-10, with 1,659 cancellations against a normal 1,193.3 per month, a 39.0% increase linked to the payment gateway problems after the October 1 release.\n\n**EVIDENCE**\n• Cancellations that came after a failed payment increased by 518.2, which equals 111.3% of the total increase of 465.7, because cancellations without a failed payment fell from a normal 957.6 to 905.\n• The payment failure rate was 6.0% against a normal 2.1%, with 2,358 failed payments against a normal 807.6.\n• Failures with reason gateway_timeout increased to 1,506 this month, against 0 in a normal month.\n• Payment tickets rose by 187.3% to 931 against a normal 324.\n• No other ticket category changed by more than 7.7%, including pricing (0.6%).\n\n**ANALYSIS**\nThe evidence suggests that the payment gateway problems after the October 1 release led to an increase in cancellations, particularly those linked to failed payments. The preliminary root cause of the payment gateway failures was a shorter request timeout than the gateway needs to respond under load (INC-007). The likely explanation is that the new integration used a shorter request timeout than the gateway needs to respond under load (INC-007). The increase in cancellations after a failed payment is consistent with the payment gateway problems. After a failed payment, cancellations increased by 518.2, which is a significant portion of the total increase of 465.7. This is an association, not proof of cause. The data is synthetic and cleaner than real company data.\n\n**CONFIDENCE**\nThe confidence in this finding is High, as the following checks passed:\n- Payment-linked cancellations explain at least half of the increase.\n- A failure reason that never appeared before showed up this month (gateway_timeout).\n- Payment tickets rose by at least 50%.\n- A payment-related incident started this month (INC-007).\n\n**RECOMMENDATION**\nBased on the follow-up actions in the incident reports, the following actions are recommended:\n- Investigate remaining intermittent timeouts (INC-008).\n- Review whether automatic payment retries ran as designed during the window (INC-007).\n- Add a gateway timeout check to the release checklist (INC-007).",
+      "problems": [
+        "State that 'after a failed payment' means a failed payment in the 14 days before cancelling, and that this window is an assumption."
+      ]
+    }
+  ],
+  "final": {
+    "attempts_used": 3,
+    "passed_all_checks": false,
+    "remaining_problems": [
+      "State that 'after a failed payment' means a failed payment in the 14 days before cancelling, and that this window is an assumption."
+    ],
+    "report": "**FINDING**\nCustomer cancellations increased in 2026-10, with 1,659 cancellations against a normal 1,193.3 per month, a 39.0% increase linked to the payment gateway problems after the October 1 release.\n\n**EVIDENCE**\n• Cancellations that came after a failed payment increased by 518.2, which equals 111.3% of the total increase of 465.7, because cancellations without a failed payment fell from a normal 957.6 to 905.\n• The payment failure rate was 6.0% against a normal 2.1%, with 2,358 failed payments against a normal 807.6.\n• Failures with reason gateway_timeout increased to 1,506 this month, against 0 in a normal month.\n• Payment tickets rose by 187.3% to 931 against a normal 324.\n• No other ticket category changed by more than 7.7%, including pricing (0.6%).\n\n**ANALYSIS**\nThe evidence suggests that the payment gateway problems after the October 1 release led to an increase in cancellations, particularly those linked to failed payments. The preliminary root cause of the payment gateway failures was a shorter request timeout than the gateway needs to respond under load (INC-007). The likely explanation is that the new integration used a shorter request timeout than the gateway needs to respond under load (INC-007). The increase in cancellations after a failed payment is consistent with the payment gateway problems. Note that \"after a failed payment\" means a failed payment in the 14 days before cancelling, and this window is an assumption. This is an association, not proof of cause. The data is synthetic and cleaner than real company data.\n\n**CONFIDENCE**\nThe confidence in this finding is High, as the following checks passed:\n- Payment-linked cancellations explain at least half of the increase.\n- A failure reason that never appeared before showed up this month (gateway_timeout).\n- Payment tickets rose by at least 50%.\n- A payment-related incident started this month (INC-007).\n\n**RECOMMENDATION**\nBased on the follow-up actions in the incident reports, the following actions are recommended:\n- Investigate remaining intermittent timeouts (INC-008).\n- Review whether automatic payment retries ran as designed during the window (INC-007).\n- Add a gateway timeout check to the release checklist (INC-007)."
+  },
+  "report_file": "investigation_2026-10_graph.md"
+}
