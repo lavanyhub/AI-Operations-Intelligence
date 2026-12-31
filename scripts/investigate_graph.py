@@ -30,6 +30,7 @@ from langgraph.graph import END, START, StateGraph
 import investigate as iv  # our existing functions
 import validate_report as vr  # new, tested checks
 import audit_trail as au  # audit trail
+import llm  # local or hosted model
 
 MAX_RETRIES = 2  # rewrites allowed after the first attempt
 
@@ -97,12 +98,7 @@ Rules:
 
 
 def chat(messages):
-    body = json.dumps({"model": iv.MODEL, "stream": False,
-                       "options": {"temperature": 0, "num_ctx": 8192},
-                       "messages": messages}).encode()
-    req = request.Request(iv.OLLAMA, data=body, headers={"Content-Type": "application/json"})
-    with request.urlopen(req, timeout=600) as r:
-        return json.load(r)["message"]["content"]
+    return llm.chat(messages)
 
 
 def find_problems(report, facts, docs):
@@ -176,11 +172,11 @@ def check(state):
     print(f"[check] " + ("clean" if not problems else f"{len(problems)} problem(s):"))
     for p in problems:
         print("    - " + p)
-        return {"problems": problems,
+    return {"problems": problems,
             "attempts": [{"attempt": state["attempt"], "at": au.now(),
                           "report": state["report"], "problems": problems}],
             "log": [f"check: {len(problems)} problem(s)" if problems else "check: clean"]}
-    
+
 def decide(state) -> Literal["finish", "revise", "give_up"]:
     """The conditional edge: where to go after the check."""
     if not state["problems"]:
@@ -242,9 +238,8 @@ def main():
     target = next((a for a in sys.argv[1:] if not a.startswith("--")), None)
     try:
         final = app.invoke({"target": target})
-    except error.URLError:
-        sys.exit("Could not reach the backend (127.0.0.1:8000) or Ollama (localhost:11434). "
-                 "Check that uvicorn and the Ollama app are both running.")
+    except OSError as exc:
+        sys.exit(f"Could not reach the backend ({iv.API}) or the model ({llm.describe()}): {exc}")
     print("\n=== REPORT ===")
     print(final["report"])
     print("\n=== RUN TRACE ===")

@@ -6,3 +6,5 @@ numpy==2.4.6
 pandas
 fastembed
 python-multipart
+langgraph
+redis

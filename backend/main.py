@@ -33,8 +33,9 @@ try:
 except ImportError:
     from investigations import router as investigations_router
 
+ORIGINS = os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",")
 app.add_middleware(CORSMiddleware,
-                   allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+                   allow_origins=[o.strip() for o in ORIGINS if o.strip()],
                    allow_methods=["*"], allow_headers=["*"])
 app.include_router(investigations_router)
 try:
@@ -42,6 +43,11 @@ try:
 except ImportError:
     from live import router as live_router
 app.include_router(live_router)
+try:
+    from backend.uploads import router as uploads_router
+except ImportError:
+    from uploads import router as uploads_router
+app.include_router(uploads_router)
 
 
 @app.get("/health")

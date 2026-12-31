@@ -1,3 +1,24 @@
+# The whole NovaFlow product on one server.
+#   cd deploy && docker compose up -d --build
+# Settings come from deploy/.env (see deploy/env.example). Never commit that file.
+
+x-app: &app
+  build: {context: .., dockerfile: Dockerfile}
+  image: novaflow:latest
+  restart: unless-stopped
+  env_file: {path: .env, required: false}
+  environment: &env
+    DB_HOST: db
+    DB_PORT: "5432"
+    DB_NAME: novaflow
+    DB_USER: novaflow
+    DB_PASSWORD: "${DB_PASSWORD}"
+    REDIS_HOST: redis
+    API_URL: http://127.0.0.1:8000
+  depends_on: &deps
+    db: {condition: service_healthy}
+    redis: {condition: service_started}
+
 services:
   db:
     image: postgres:16-alpine
@@ -5,39 +26,58 @@ services:
     environment: {POSTGRES_DB: novaflow, POSTGRES_USER: novaflow, POSTGRES_PASSWORD: "${DB_PASSWORD}"}
     volumes: ["dbdata:/var/lib/postgresql/data"]
     healthcheck: {test: ["CMD-SHELL", "pg_isready -U novaflow"], interval: 5s, retries: 20}
+
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-  web:
-    ports: ["80:8000"]
-    build: {context: .., dockerfile: deploy/Dockerfile}
-    command: uvicorn deploy.web:app --host 0.0.0.0 --port 8000
-    restart: unless-stopped
-    environment: {DB_HOST: db, DB_PORT: "5432", DB_NAME: novaflow, DB_USER: novaflow, DB_PASSWORD: "${DB_PASSWORD}", REDIS_HOST: redis}
-    depends_on: {db: {condition: service_healthy}, redis: {condition: service_started}}
+
+  # one-off: generates and loads the data and documents if they are missing, then exits
+  setup:
+    <<: *app
+    restart: "no"
+    command: python scripts/setup_database.py
+    volumes: ["rawdata:/app/data/raw"]
+
+  api:
+    <<: *app
+    depends_on:
+      <<: *deps
+      setup: {condition: service_completed_successfully}
+    volumes: ["reports:/app/reports", "uploads:/app/data/uploads"]
+
   worker:
-    build: {context: .., dockerfile: deploy/Dockerfile}
+    <<: *app
     command: python worker/event_worker.py
-    restart: unless-stopped
-    environment: {DB_HOST: db, DB_PORT: "5432", DB_NAME: novaflow, DB_USER: novaflow, DB_PASSWORD: "${DB_PASSWORD}", REDIS_HOST: redis}
-    depends_on: {db: {condition: service_healthy}, redis: {condition: service_started}}
+    healthcheck: {disable: true}
+
   detector:
-    build: {context: .., dockerfile: deploy/Dockerfile}
+    <<: *app
     command: python worker/detector.py
-    restart: unless-stopped
-    environment: {DB_HOST: db, DB_PORT: "5432", DB_NAME: novaflow, DB_USER: novaflow, DB_PASSWORD: "${DB_PASSWORD}", REDIS_HOST: redis}
-    depends_on: {db: {condition: service_healthy}, redis: {condition: service_started}}
+    healthcheck: {disable: true}
+
   investigator:
-    build: {context: .., dockerfile: deploy/Dockerfile}
+    <<: *app
     command: python worker/investigator.py
-    restart: unless-stopped
-    environment: {DB_HOST: db, DB_PORT: "5432", DB_NAME: novaflow, DB_USER: novaflow, DB_PASSWORD: "${DB_PASSWORD}", REDIS_HOST: redis}
-    depends_on: {db: {condition: service_healthy}, redis: {condition: service_started}}
+    healthcheck: {disable: true}
+
   simulator:
-    build: {context: .., dockerfile: deploy/Dockerfile}
+    <<: *app
     command: python simulator/event_generator.py auto
+    healthcheck: {disable: true}
+
+  # HTTPS in front of the API. SITE_ADDRESS is the server's domain name; Caddy gets the certificate itself.
+  caddy:
+    image: caddy:2-alpine
     restart: unless-stopped
-    environment: {DB_HOST: db, DB_PORT: "5432", DB_NAME: novaflow, DB_USER: novaflow, DB_PASSWORD: "${DB_PASSWORD}", REDIS_HOST: redis}
-    depends_on: {db: {condition: service_healthy}, redis: {condition: service_started}}
+    ports: ["80:80", "443:443"]
+    command: caddy reverse-proxy --from "${SITE_ADDRESS:-:80}" --to api:8000
+    volumes: ["caddy_data:/data", "caddy_config:/config"]
+    depends_on: [api]
+
 volumes:
   dbdata:
+  rawdata:
+  reports:
+  uploads:
+  caddy_data:
+  caddy_config:

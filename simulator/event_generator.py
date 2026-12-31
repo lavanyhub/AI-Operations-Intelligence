@@ -2,6 +2,7 @@
 
 python simulator/event_generator.py             normal traffic
 python simulator/event_generator.py incident    gateway failure
+python simulator/event_generator.py auto        normal, with a short outage every 30 minutes
 """
 import os
 import random
@@ -13,6 +14,8 @@ from datetime import datetime, timezone
 import redis
 
 STREAM = "payment_events"
+OUTAGE_EVERY = int(os.getenv("OUTAGE_EVERY", "1800"))      # seconds between simulated outages
+OUTAGE_SECONDS = int(os.getenv("OUTAGE_SECONDS", "120"))   # how long each outage lasts
 
 
 def make_event(incident):
@@ -42,7 +45,8 @@ def main():
     sent = failed = 0
     try:
         while True:
-            event = make_event(incident or ("auto" in sys.argv and time.time() % 360 >= 300))
+            event = make_event(incident or ("auto" in sys.argv and
+                                           time.time() % OUTAGE_EVERY >= OUTAGE_EVERY - OUTAGE_SECONDS))
             r.xadd(STREAM, event, maxlen=100_000)  # cap the stream's size
             sent += 1
             failed += event["status"] == "failed"

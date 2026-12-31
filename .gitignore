@@ -9,3 +9,4 @@ ci-test/
 frontend/dist/
 data/index/
 *.dump
+deploy/.env

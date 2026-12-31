@@ -1,16 +1,17 @@
 """Writes an evidence-based report for each incident that has none."""
-import json
 import os
 import re
+import sys
 import time
-import urllib.request
+from pathlib import Path
 from typing import TypedDict
 
 import psycopg
 from dotenv import load_dotenv
 from langgraph.graph import END, START, StateGraph
 
-MODEL = "llama3.2"
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+import llm  # noqa: E402
 
 CREATE_TABLE = """
 CREATE TABLE IF NOT EXISTS live_reports (
@@ -35,17 +36,24 @@ class State(TypedDict):
     ok: bool
 
 
-def get_facts(conn, started):
-    def rows(sql, begin, end):
-        where = (" FROM live_payments WHERE event_time BETWEEN "
+OTHER_INCIDENTS = (" AND NOT EXISTS (SELECT 1 FROM live_incidents i WHERE i.id <> %(id)s AND p.event_time "
+                   "BETWEEN i.started_at - interval '1 minute' AND coalesce(i.resolved_at, now()) + interval '1 minute')")
+
+
+def get_facts(conn, started, incident_id):
+    def rows(sql, begin, end, normal_only=False):
+        where = (" FROM live_payments p WHERE event_time BETWEEN "
                  "%(t)s::timestamptz + %(a)s::interval AND %(t)s::timestamptz + %(b)s::interval")
-        return conn.execute(sql.format(where), {"t": started, "a": begin, "b": end}).fetchall()
+        if normal_only:            # leave out earlier incidents, so "before" means normal traffic
+            where += OTHER_INCIDENTS
+        return conn.execute(sql.format(where),
+                            {"t": started, "a": begin, "b": end, "id": incident_id}).fetchall()
 
     facts = []
-    for label, begin, end in [("Before the incident", "-11 minutes", "-1 minute"),
-                              ("Around detection", "-1 minute", "30 seconds")]:
+    for label, begin, end, normal in [("Before the incident (earlier incidents left out)", "-11 minutes", "-1 minute", True),
+                                      ("Around detection", "-1 minute", "30 seconds", False)]:
         total, failed = rows("SELECT count(*), count(*) FILTER (WHERE status='failed'){}",
-                             begin, end)[0]
+                             begin, end, normal)[0]
         if total:
             facts.append(f"{label}: {failed} of {total} payments failed "
                          f"({100 * failed / total:.1f}%).")
@@ -64,13 +72,7 @@ def ask_model(facts):
               "and calculate nothing. Call causes possible, not proven. "
               "card_declined, insufficient_funds and expired_card are ordinary "
               "customer-side failures, not evidence of a system fault.")
-    body = json.dumps({"model": MODEL, "stream": False,
-                       "messages": [{"role": "user", "content": prompt}]}).encode()
-
-    url = os.getenv("OLLAMA_URL", "http://localhost:11434/api/chat")
-    request = urllib.request.Request(url, body, {"Content-Type": "application/json"})
-    with urllib.request.urlopen(request, timeout=600) as response:
-        return json.load(response)["message"]["content"].strip()
+    return llm.chat([{"role": "user", "content": prompt}], timeout=300).strip()
 
 
 def numbers(text):
@@ -97,7 +99,7 @@ def build_graph():
 
 
 def investigate(conn, incident_id, started):
-    facts = get_facts(conn, started)
+    facts = get_facts(conn, started, incident_id)
     try:
         result = build_graph().invoke(
             {"facts": facts, "text": "", "attempts": 0, "ok": False})

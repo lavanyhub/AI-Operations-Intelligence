@@ -14,6 +14,7 @@ How it works (your principle: AI investigates, code validates, data is evidence)
   4. Code then checks that the numbers in the report appear in the facts.
 """
 import json
+import os
 import re
 import sys
 from datetime import datetime
@@ -21,9 +22,10 @@ from pathlib import Path
 from statistics import mean
 from urllib import error, parse, request
 
-API = "http://127.0.0.1:8000"
-OLLAMA = "http://localhost:11434/api/chat"
-MODEL = "llama3.1:8b"
+import llm
+
+API = os.getenv("API_URL", "http://127.0.0.1:8000").rstrip("/")
+MODEL = llm.describe()
 ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -54,11 +56,6 @@ def doc_queries(target, facts):
         queries.append(f"root cause of the {inc['service'].replace('_', ' ')} incident")
         queries.append(f"follow-up actions after the {inc['service'].replace('_', ' ')} incident")
     return list(dict.fromkeys(queries))  # remove duplicates, keep order
-
-
-MIN_CHARS = 140   # skip tiny chunks (just a title and dates); they carry no information
-PER_QUESTION = 6  # how many results to ask for per question
-MAX_EXCERPTS = 12
 
 
 MIN_CHARS = 140   # skip tiny chunks (just a title and dates); they carry no information
@@ -284,13 +281,7 @@ Rules:
 - FINDING: one or two sentences. EVIDENCE: 5 to 7 bullets. ANALYSIS: how the evidence connects, plus the caveats.
 - CONFIDENCE: use the label "{facts['confidence']['label']}" and the checks that passed.
 - RECOMMENDATION: 2 or 3 actions taken from the follow-up actions in the documents or directly from the evidence. Do not invent generic advice."""
-    body = json.dumps({"model": MODEL, "stream": False,
-                       "options": {"temperature": 0, "num_ctx": 8192},
-                       "messages": [{"role": "system", "content": system},
-                                    {"role": "user", "content": user}]}).encode()
-    req = request.Request(OLLAMA, data=body, headers={"Content-Type": "application/json"})
-    with request.urlopen(req, timeout=600) as r:
-        return json.load(r)["message"]["content"]
+    return llm.chat([{"role": "system", "content": system}, {"role": "user", "content": user}])
 
 
 # ------------------------------------------------------------ 4. validate
@@ -333,7 +324,7 @@ def main():
     try:
         raw = gather()
     except error.URLError:
-        sys.exit("Cannot reach the backend at 127.0.0.1:8000. Is uvicorn running?")
+        sys.exit(f"Cannot reach the backend at {API}. Is uvicorn running?")
     target = target or max(r["month"] for r in raw["cancellations"])
     facts = compute(raw, target)
     try:
@@ -348,8 +339,8 @@ def main():
 
     try:
         report = ask_model(facts, docs)
-    except error.URLError:
-        sys.exit("Cannot reach Ollama at localhost:11434. Is the Ollama app running?")
+    except llm.LLMError as exc:
+        sys.exit(f"Cannot reach the model: {exc}")
 
     bad = unverified_numbers(report, facts, docs)
     missing = missing_key_numbers(report, facts)
