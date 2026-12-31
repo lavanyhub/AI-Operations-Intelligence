@@ -51,6 +51,8 @@ def describe():
 
 
 def _post(url, body, headers, timeout):
+    # Python's default "Python-urllib" User-Agent is blocked by some API gateways (Cloudflare error 1010)
+    headers = {"User-Agent": "NovaFlow/1.0 (+https://github.com/lavanyhub/AI-Operations-Intelligence)", **headers}
     req = request.Request(url, data=json.dumps(body).encode(), headers=headers)
     with request.urlopen(req, timeout=timeout) as r:
         return json.load(r)
