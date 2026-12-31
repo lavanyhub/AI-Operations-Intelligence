@@ -29,7 +29,7 @@ def _exists(conn, table):
 @router.get("/live/status")
 def live_status():
     out = {"total": 0, "failed": 0, "series": [], "incidents": [], "incident_count": 0,
-           "services": {}, "last_event_age_s": None}
+           "services": [], "last_event_age_s": None}
     with _connect() as conn:
         if not _exists(conn, "live_payments"):
             return out

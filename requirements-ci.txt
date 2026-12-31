@@ -5,3 +5,4 @@ fastapi
 httpx
 python-dotenv
 langgraph
+psycopg[binary]
