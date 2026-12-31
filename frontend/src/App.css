@@ -276,7 +276,7 @@ button.link { background: none; border: 0; padding: 0; color: var(--primary); fo
 .rail p { margin: 0 0 6px; }
 .facts { margin: 0; padding-left: 18px; font-size: 0.86rem; color: var(--ink-2); }
 .facts li { margin-bottom: 5px; }
-.runs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 320px; overflow-y: auto; }
+.runs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .run-item { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; background: transparent; border: 0; border-radius: var(--r-sm); font: inherit; color: var(--ink); text-align: left; cursor: pointer; transition: background-color 0.15s; }
 .run-item:hover { background: var(--sunk); }
 .run-item[aria-current="true"] { background: var(--primary-soft); box-shadow: inset 3px 0 0 var(--primary); }
@@ -299,7 +299,7 @@ table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 th, td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
 th { font-size: 0.8rem; font-weight: 600; color: var(--muted); background: var(--panel-2); position: sticky; top: 0; }
 tbody tr:last-child td { border-bottom: 0; }
-.table-wrap { overflow: auto; padding: 0; }
+.table-wrap { overflow-x: auto; padding: 0; }
 .table-wrap tbody tr { cursor: pointer; transition: background-color 0.12s; }
 .table-wrap tbody tr:hover, .table-wrap tbody tr[aria-selected="true"] { background: var(--sunk); }
 .table-wrap tbody tr[aria-selected="true"] td:first-child { box-shadow: inset 3px 0 0 var(--primary); }
@@ -351,8 +351,8 @@ details > summary { cursor: pointer; }
 /* ---------- audit: list beside detail ---------- */
 .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 18px; align-items: start; }
 @media (max-width: 1100px) { .split { grid-template-columns: 1fr; } }
-.split .table-wrap { max-height: calc(100vh - 170px); }
-.split .detail { position: sticky; top: 92px; max-height: calc(100vh - 110px); overflow-y: auto; }
+.split .table-wrap { max-height: none; }
+.split .detail { position: static; }
 
 /* ---------- profit ---------- */
 .steps2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
