@@ -1,13 +1,14 @@
 # The whole NovaFlow product on one server.
 #   cd deploy && docker compose up -d --build
 # Settings come from deploy/.env (see deploy/env.example). Never commit that file.
+# Only "setup" builds the image; every other app service reuses it.
 
 x-app: &app
-  build: {context: .., dockerfile: Dockerfile}
   image: novaflow:latest
+  pull_policy: never
   restart: unless-stopped
   env_file: [{path: .env, required: false}]
-  environment: &env
+  environment:
     DB_HOST: db
     DB_PORT: "5432"
     DB_NAME: novaflow
@@ -15,9 +16,14 @@ x-app: &app
     DB_PASSWORD: "${DB_PASSWORD}"
     REDIS_HOST: redis
     API_URL: http://127.0.0.1:8000
-  depends_on: &deps
+  depends_on:
     db: {condition: service_healthy}
     redis: {condition: service_started}
+    setup: {condition: service_completed_successfully}
+
+x-worker: &worker
+  <<: *app
+  healthcheck: {disable: true}
 
 services:
   db:
@@ -31,39 +37,35 @@ services:
     image: redis:7-alpine
     restart: unless-stopped
 
-  # one-off: generates and loads the data and documents if they are missing, then exits
+  # one-off: builds the image, then generates and loads the data and documents if they are missing
   setup:
-    <<: *app
+    <<: *worker
+    build: {context: .., dockerfile: Dockerfile}
     restart: "no"
     command: python scripts/setup_database.py
     volumes: ["rawdata:/app/data/raw"]
+    depends_on:
+      db: {condition: service_healthy}
 
   api:
     <<: *app
-    depends_on:
-      <<: *deps
-      setup: {condition: service_completed_successfully}
     volumes: ["reports:/app/reports", "uploads:/app/data/uploads"]
 
   worker:
-    <<: *app
+    <<: *worker
     command: python worker/event_worker.py
-    healthcheck: {disable: true}
 
   detector:
-    <<: *app
+    <<: *worker
     command: python worker/detector.py
-    healthcheck: {disable: true}
 
   investigator:
-    <<: *app
+    <<: *worker
     command: python worker/investigator.py
-    healthcheck: {disable: true}
 
   simulator:
-    <<: *app
+    <<: *worker
     command: python simulator/event_generator.py auto
-    healthcheck: {disable: true}
 
   # HTTPS in front of the API. SITE_ADDRESS is the server's domain name; Caddy gets the certificate itself.
   caddy:

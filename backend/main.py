@@ -53,6 +53,11 @@ try:
 except ImportError:
     from audit import router as audit_router
 app.include_router(audit_router)
+try:
+    from backend.evaluation import router as evaluation_router
+except ImportError:
+    from evaluation import router as evaluation_router
+app.include_router(evaluation_router)
 
 
 @app.get("/health")

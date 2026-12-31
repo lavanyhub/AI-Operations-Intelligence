@@ -1,6 +1,8 @@
 import json
 import os
+import shutil
 import uuid
+from pathlib import Path
 
 import pandas as pd
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
@@ -66,9 +68,27 @@ async def upload_dataset(file: UploadFile = File(...), mapping: str = Form(...))
     }
 
 
+SAMPLE = Path(__file__).resolve().parent.parent / "data" / "samples" / "olist_sales.csv"
+
+
+@router.post("/datasets/sample")
+def use_sample_dataset():
+    """The Olist public e-commerce data (Kaggle), already in the standard columns."""
+    if not SAMPLE.exists():
+        raise HTTPException(404, "The sample file is not on this server")
+    os.makedirs(UPLOAD_DIR, exist_ok=True)
+    shutil.copy(SAMPLE, f"{UPLOAD_DIR}/olist.csv")
+    df = pd.read_csv(SAMPLE, parse_dates=["date"])
+    return {"dataset_id": "olist", "rows_used": len(df), "rows_dropped": 0,
+            "date_from": str(df["date"].min().date()), "date_to": str(df["date"].max().date()),
+            "products": int(df["product"].nunique())}
+
+
 @router.get("/datasets/{dataset_id}/profit-bridge")
 def dataset_profit_bridge(dataset_id: str, before_start: str, before_end: str,
                           after_start: str, after_end: str):
+    if not dataset_id.isalnum():
+        raise HTTPException(422, "bad dataset id")
     path = f"{UPLOAD_DIR}/{dataset_id}.csv"
     if not os.path.exists(path):
         raise HTTPException(404, "Dataset not found")
