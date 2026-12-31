@@ -114,7 +114,7 @@ export default function App() {
 
   return (
     <div className="shell">
-      <div className="progress" style={{ transform: `scaleX(${progress})` }} aria-hidden="true" />
+      <div className="readbar" style={{ transform: `scaleX(${progress})` }} aria-hidden="true" />
       <aside className="side">
         <div className="brand">
           <span className="brand-mark" aria-hidden="true">N</span>
