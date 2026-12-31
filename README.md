@@ -68,16 +68,27 @@ flowchart TB
 
 ## Accuracy
 
-`python scripts/evaluate.py` runs the agent on every month that has a three-month baseline and scores each report by code:
+`python scripts/evaluate.py` runs the agent on every month that has a three-month baseline (April to October 2026) and scores each report by code, against the answer planted in the data. Only October has a real cause.
 
-- **Confidence:** High for October, Low for calm months.
-- **Finding:** names the payment link in October, invents nothing elsewhere.
-- **Numbers:** every number is verifiable.
-- **No causal overclaiming.**
-- **All rule checks passed.**
-- **Source:** cites incident INC-007 for October.
+| Test | What it checks | Result (gpt-oss-120b via Groq) |
+|---|---|---|
+| Confidence | the code-set label is High for October, Low for calm months | 7/7 |
+| Finding | October names the payment gateway link; calm months claim no cause | 7/7 |
+| Numbers | every number in the report appears in the facts or documents | 7/7 |
+| No overclaiming | no "caused by" or "due to" | 7/7 |
+| Rule checks | the final report passed every rule in `validate_report.py` | 7/7 |
+| Source | October cites incident report INC-007 | 1/1 |
 
-The full results are in the Accuracy tab and in `reports/evaluation_*.json`.
+**7 of 7 months right, about 16 seconds and 1.1 attempts per month** (run on the live server, commit `2316e13`). The local llama3.1:8b on a laptop takes about 10 minutes per month.
+
+How to read this honestly:
+- It is 7 months of one synthetic scenario that I designed. It shows the method works here, not that the agent is reliable on real data.
+- The first run scored 86% (6 of 7). The failures were in my checks, not in the reports:
+  - a fall written as "0.6% lower" was rejected because the check wanted "-0.6";
+  - a calm month that only mentioned that payment tickets barely moved was counted as inventing a cause.
+
+  I fixed both rules and added tests for those exact cases. I changed no rule that had caught a real mistake.
+- Running the agent also found a real problem: the hosted model writes look-alike characters (a non-breaking hyphen in "INC-007", a thin space in "October 1"). They made correct reports fail the rules until they were turned into plain text.
 
 ## Run it
 
