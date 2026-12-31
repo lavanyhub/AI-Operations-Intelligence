@@ -5,6 +5,8 @@ import psycopg
 import redis
 from dotenv import load_dotenv
 
+from heartbeat import CREATE as HEARTBEATS, beat
+
 STREAM = "payment_events"
 GROUP = "payment_workers"
 NAME = "worker-1"
@@ -43,6 +45,7 @@ def main():
         password=os.getenv("DB_PASSWORD"), connect_timeout=10,
     ) as conn:
         conn.execute(CREATE_TABLE)
+        conn.execute(HEARTBEATS)
         conn.commit()
         print(f"Connected to database on {os.getenv('DB_HOST')}. Ctrl+C to stop.")
 
@@ -52,6 +55,8 @@ def main():
             reply = r.xreadgroup(GROUP, NAME, {STREAM: last_id},
                                  count=100, block=2000)
             messages = reply[0][1] if reply else []
+            beat(conn, "stream worker", f"{saved} events saved")
+            conn.commit()
             if not messages:
                 last_id = ">"  # old ones are done, now read new events
                 continue

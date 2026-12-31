@@ -3,6 +3,8 @@ import math
 import os
 import time
 
+from heartbeat import CREATE as HEARTBEATS, beat
+
 import psycopg
 from dotenv import load_dotenv
 
@@ -48,6 +50,7 @@ def check(conn):
     total, failed = conn.execute(RECENT).fetchone()
     if total < MIN_EVENTS:
         print(f"waiting for events ({total} in the last minute)")
+        beat(conn, "detector", f"waiting for events ({total} in the last minute)")
         return
     past_total, past_failed = conn.execute(HISTORY).fetchone()
     baseline = DEFAULT_BASELINE
@@ -60,6 +63,7 @@ def check(conn):
         "SELECT id FROM live_incidents WHERE resolved_at IS NULL").fetchone()
     print(f"failure rate {rate:.1%} (normal {baseline:.1%}, "
           f"limit {threshold(baseline, total):.1%})")
+    beat(conn, "detector", f"failure rate {rate:.1%}, normal {baseline:.1%}")
 
     if spike and not open_id:
         new_id = conn.execute(
@@ -81,6 +85,7 @@ def main():
         password=os.getenv("DB_PASSWORD"), autocommit=True,
     ) as conn:
         conn.execute(CREATE_TABLE)
+        conn.execute(HEARTBEATS)
         print("Detector running. Ctrl+C to stop.")
         while True:
             conn.execute("DELETE FROM live_payments "

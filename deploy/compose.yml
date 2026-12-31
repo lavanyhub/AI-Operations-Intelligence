@@ -6,7 +6,7 @@ x-app: &app
   build: {context: .., dockerfile: Dockerfile}
   image: novaflow:latest
   restart: unless-stopped
-  env_file: {path: .env, required: false}
+  env_file: [{path: .env, required: false}]
   environment: &env
     DB_HOST: db
     DB_PORT: "5432"

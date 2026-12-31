@@ -12,6 +12,7 @@ from langgraph.graph import END, START, StateGraph
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import llm  # noqa: E402
+from heartbeat import CREATE as HEARTBEATS, beat  # noqa: E402
 
 CREATE_TABLE = """
 CREATE TABLE IF NOT EXISTS live_reports (
@@ -121,8 +122,10 @@ def main():
         password=os.getenv("DB_PASSWORD"), autocommit=True,
     ) as conn:
         conn.execute(CREATE_TABLE)
+        conn.execute(HEARTBEATS)
         print("Investigator running. Ctrl+C to stop.")
         while True:
+            beat(conn, "investigator", f"model {llm.describe()}")
             for incident_id, started in conn.execute(PENDING).fetchall():
                 print(f"Investigating incident {incident_id}...")
                 investigate(conn, incident_id, started)
