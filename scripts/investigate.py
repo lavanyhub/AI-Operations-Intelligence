@@ -188,7 +188,8 @@ def compute(raw, target):
     avg_c = avg(canc)
     statements = [
         f"Cancellations in {target}: {canc[target]}, against a normal {round(avg_c, 1)} per month. "
-        f"That is {round(inc, 1)} more ({round(100 * inc / avg_c, 1)}%).",
+        f"That is {abs(round(inc, 1))} {'more' if inc >= 0 else 'fewer'} "
+        f"({abs(round(100 * inc / avg_c, 1))}% {'higher' if inc >= 0 else 'lower'}).",
         f"Cancellations that came after a failed payment: {linked.get(target, 0)}, against a normal "
         f"{round(avg(linked), 1)}, an increase of {round(linked_inc, 1)}.",
     ]
@@ -309,8 +310,9 @@ def unverified_numbers(report, facts, docs):
 
 def missing_key_numbers(report, facts):
     found = numbers_in(report)
+    # numbers_in() reads digits without a sign, and "fell 0.6%" is a correct way to write -0.6
     return [x for x in facts["required_numbers"]
-            if not any(abs(x - f) < 0.051 for f in found)]
+            if not any(abs(abs(x) - f) < 0.051 for f in found)]
 
 
 def causal_words(report):

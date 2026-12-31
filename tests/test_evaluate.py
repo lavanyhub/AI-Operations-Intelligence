@@ -37,3 +37,21 @@ def test_invented_numbers_and_causal_claims_are_caught():
     bad = GOOD_OCT.replace("1659", "1700") + " This was caused by the release."
     row = ev.score("2026-10", state(bad, problems=["x"]), 10)
     assert not row["numbers_ok"] and not row["no_causal_ok"] and not row["checks_ok"]
+
+
+def test_a_calm_month_may_mention_payments_without_claiming_a_cause():
+    # the June report that the first scorer wrongly failed
+    calm = ("**FINDING**\nCancellations were 1169, against a normal 1176.6. The change is small, and the "
+            "payment-ticket change was -4.3%.\n**EVIDENCE**\n- 1659.")
+    assert ev.score("2026-06", state(calm, label="Low"), 10)["finding_ok"] is True
+
+
+def test_a_calm_month_that_links_the_change_to_payments_fails():
+    bad = "**FINDING**\nCancellations rose, linked to more failed payments.\n**EVIDENCE**\n- 1659."
+    assert ev.score("2026-06", state(bad, label="Low"), 10)["finding_ok"] is False
+
+
+def test_a_fall_written_without_a_minus_sign_counts_as_mentioned():
+    facts = {"required_numbers": [-0.6, 1169]}
+    assert ev.iv.missing_key_numbers("1169 cancellations, 0.6% lower than normal", facts) == []
+    assert ev.iv.missing_key_numbers("1169 cancellations", facts) == [-0.6]

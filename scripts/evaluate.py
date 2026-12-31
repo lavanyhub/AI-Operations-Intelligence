@@ -37,16 +37,23 @@ def finding(report):
     return m.group(1) if m else report[:400]
 
 
+# A calm month fails only if its FINDING claims a cause: a gateway or release story, or the change
+# linked to payments. Mentioning that payment tickets barely moved is not a claim.
+CLAIM = re.compile(r"gateway|release|(linked to|followed|driven by|due to|because of|associated with|caused by)"
+                   r"[^.]{0,80}payment", re.I)
+
+
 def score(month, state, seconds):
     story = month == STORY_MONTH
     report = state.get("report") or ""
     label = state["facts"]["confidence"]["label"]
     names_cause = bool(re.search(r"payment|gateway", finding(report), re.I))
+    claims_cause = bool(CLAIM.search(finding(report)))
     row = {
         "month": month, "expected": "payment gateway story" if story else "calm month, no cause",
         "confidence": label, "attempts": state.get("attempt"), "seconds": round(seconds),
         "confidence_ok": label == "High" if story else label == "Low",
-        "finding_ok": names_cause if story else not names_cause,
+        "finding_ok": names_cause if story else not claims_cause,
         "numbers_ok": not iv.unverified_numbers(report, state["facts"], state.get("docs", [])),
         "no_causal_ok": not ig.vr.causal_words(report),
         "checks_ok": not state.get("problems"),
