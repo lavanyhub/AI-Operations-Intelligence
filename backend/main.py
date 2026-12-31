@@ -6,6 +6,7 @@ import numpy as np
 import psycopg
 from dotenv import load_dotenv
 from fastapi import FastAPI, Query
+from fastapi.responses import JSONResponse
 from fastembed import TextEmbedding
 from psycopg.rows import dict_row
 
@@ -60,9 +61,23 @@ except ImportError:
 app.include_router(evaluation_router)
 
 
+@app.get("/health/live")
+def liveness():
+    """The process answers. Used by Docker and CI; needs no database."""
+    return {"status": "ok"}
+
+
 @app.get("/health")
 def health_check():
-    return {"status": "ok"}
+    """The API and its database. Used by the uptime check."""
+    try:
+        run_query("SELECT 1 AS ok")
+        db = "ok"
+    except Exception:
+        db = "down"
+    body = {"status": "ok" if db == "ok" else "degraded", "database": db,
+            "version": os.getenv("APP_VERSION", "dev")}
+    return body if db == "ok" else JSONResponse(body, status_code=503)
 
 
 @app.get("/payments/failure-rate")

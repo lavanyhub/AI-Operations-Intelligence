@@ -10,3 +10,5 @@ frontend/dist/
 data/index/
 *.dump
 deploy/.env
+outputs_*
+vm_*.sh

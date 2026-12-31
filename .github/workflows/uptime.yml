@@ -1,0 +1,37 @@
+name: uptime
+# Every 30 minutes, check the live site from outside. A failed run emails the repository owner;
+# with TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID secrets it also sends a Telegram message.
+on:
+  schedule:
+    - cron: "11,41 * * * *"
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      SITE: https://novaflow-lavii.indiasouthcentral.cloudapp.azure.com
+    steps:
+      - name: Site, database and live services
+        id: check
+        run: |
+          set -o pipefail
+          problems=""
+          curl -fsS --max-time 20 "$SITE/health" > health.json || problems="$problems health endpoint failed;"
+          curl -fsS --max-time 20 "$SITE/live/status" > live.json || problems="$problems live status failed;"
+          if [ -s live.json ]; then
+            stale=$(python3 -c "import json; print(', '.join(s['service'] for s in json.load(open('live.json'))['services'] if not s['ok']))")
+            [ -n "$stale" ] && problems="$problems not reporting: $stale;"
+          fi
+          echo "problems=$problems" >> "$GITHUB_OUTPUT"
+          cat health.json 2>/dev/null; echo
+          [ -z "$problems" ] || { echo "::error::$problems"; exit 1; }
+      - name: Telegram alert
+        if: failure()
+        env:
+          TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          [ -n "$TOKEN" ] || { echo "No Telegram secrets, email only."; exit 0; }
+          curl -fsS "https://api.telegram.org/bot$TOKEN/sendMessage" --data-urlencode "chat_id=$CHAT" \
+            --data-urlencode "text=NovaFlow is unhealthy: ${{ steps.check.outputs.problems }} $SITE"
