@@ -1,118 +1,133 @@
-# NovaFlow AI Operations Intelligence
+# NovaFlow: an AI operations analyst
 
-I built this to see if an AI agent could answer a manager's question properly: "Why did customer cancellations go up this month?"
+**Live:** https://novaflow-lavii.indiasouthcentral.cloudapp.azure.com
 
-NovaFlow is a made-up B2B software company with 50,000 customers. I generated all of its data myself and planted one hidden cause in it, a problem with the payment gateway that made payments fail and pushed people to cancel. The agent's job is to find that cause using the data, the company's documents, and its own checks.
+A manager asks *"Why did customer cancellations go up this month?"*. An agent collects the evidence from a database and the company's documents, writes a report, and rule-based checks reject anything it cannot back up. A second, real-time part watches payments as they happen, opens an incident on a failure spike, and writes up the evidence by itself.
 
-Everything runs on my own laptop. The language model is a small local one (llama3.1:8b through Ollama), so there are no API costs. That choice shaped a lot of the design, which I explain below.
+NovaFlow is a made-up B2B software company with 50,000 customers. I generated its data and planted one hidden cause in it: a payment gateway problem after the October 1 release that made payments fail and pushed customers to cancel. Because the answer is known, the agent's accuracy can be measured (see [Accuracy](#accuracy)).
 
-<!-- Add a dashboard screenshot: save it as docs/dashboard.png, then delete this line and use:
-![Dashboard](docs/dashboard.png)
--->
+## What is on the site
 
-## How it works
+| Tab | What it does |
+|---|---|
+| **Investigate** | Pick a month and watch the agent work step by step: collect data, calculate, find documents, write, check, revise. The report has Finding, Evidence, Analysis, Confidence and Recommendation. |
+| **Live monitoring** | Simulated payments flow through Redis Streams into PostgreSQL. A detector compares the last minute with the normal rate and opens an incident on a spike; an investigator writes up the evidence. Shows a 30-minute chart and whether each background service is alive. |
+| **Accuracy** | The agent run on every month and scored by code against the planted answer. |
+| **Audit trail** | For every run: the numbers, the document excerpts the model saw, every attempt, what the checks found, and the code version. |
+| **Profit bridge** | Upload sales rows and split a profit change into volume, price and cost effects per product. Comes with 110,000 real Olist e-commerce sales as a sample. |
 
-The main rule is that the numbers never come from the AI. A small local model is not reliable with figures, so code does the counting and the model only writes the explanation.
+## The main design rule: numbers never come from the AI
 
-- The backend reads six connected tables from PostgreSQL (customers, subscriptions, payments, support tickets, product events, incidents). It works out the payment failure rate, cancellations, failure reasons, ticket counts and incidents. The confidence label (Low, Medium or High) is also set by code.
-- I generated 23 documents for the company: incident reports, release notes, policies and monthly reports. They are split into 56 chunks and embedded locally with fastembed, so the agent can search them for causes and dates.
-- A LangGraph workflow runs the investigation: gather evidence, calculate, find documents, write the report, check it, and revise if the check fails.
-- The report has five parts: Finding, Evidence, Analysis, Confidence and Recommendation.
-- `validate_report.py` holds the rule-based checks on the report's wording, for example catching a cause that is stated too strongly. If a check fails, the agent gets another attempt.
-- The React dashboard lets you pick a month, start an investigation and watch each step as it happens.
-- There is also an MCP server with 8 tools, so something like Claude Desktop can query the same data. Setup notes are in `docs/mcp-setup.md`.
-
-## Tech used
-
-Python, FastAPI, PostgreSQL, LangGraph, Ollama, fastembed, React 18, Vite, MCP, pytest.
-
-## What is in each folder
-
-- `backend/`: the FastAPI API (payment failures, cancellations, failure reasons, tickets, incidents, document search)
-- `scripts/`: data and document generators, indexing, the agent (`investigate_graph.py`), the report checks (`validate_report.py`) and the audit trail
-- `data/documents/`: the generated incident reports, release notes, policies and monthly reports
-- `frontend/`: the React dashboard
-- `mcp_server/`: the MCP server and a small test client
-- `tests/`: tests for the report checks
-- `reports/`: saved investigation reports
-- `docs/`: setup notes
-
-The six raw CSV files are about 170 MB, which is too big for GitHub, so they are not in the repo. You generate them with a script (see below).
-
-## Setting it up
-
-You need Python 3.10 or newer, Node.js 20 or newer, PostgreSQL and [Ollama](https://ollama.com).
-
-1. Create the Python environment:
-
-```powershell
-python -m venv venv
-.\venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+```mermaid
+flowchart LR
+    Q([Manager's question]) --> G[Gather evidence<br/>6 API endpoints]
+    G --> C[Calculate<br/>code sets numbers<br/>and confidence]
+    C --> D[Find documents<br/>embeddings + month filter]
+    D --> W[Write<br/>language model]
+    W --> K{Check<br/>numbers, wording,<br/>dates, sources}
+    K -- problems --> R[Revise] --> W
+    K -- clean or out of tries --> S[(Save report<br/>+ audit record)]
 ```
 
-2. Copy `.env.example` to `.env` and fill in your own values (at least `DB_PASSWORD`). Then create a PostgreSQL database called `novaflow`.
+- Code computes every number and the confidence label (Low, Medium, High) from four visible rules. The model only writes the explanation.
+- `validate_report.py` checks every report: each number must appear in the facts or documents, no "caused by" (the data shows association, not proof), the release and incident dates must be cited to the right source, and a "preliminary root cause" must not be stated as final. A failed check sends the report back for a rewrite.
+- Document search uses local embeddings (fastembed) stored in PostgreSQL, plus a lookup of documents dated in the month, so October's incident reports don't leak into September's investigation.
 
-3. Generate the data and documents:
+## Architecture
 
-```powershell
-python scripts/generate_data.py
-python scripts/generate_documents.py
+```mermaid
+flowchart TB
+    subgraph Server["Azure VM (Docker Compose)"]
+        Caddy[Caddy<br/>HTTPS] --> API[FastAPI<br/>API + React dashboard + agent]
+        API --> PG[(PostgreSQL<br/>6 tables + document embeddings)]
+        Sim[Payment simulator] --> Redis[(Redis Streams)] --> Worker[Stream worker] --> PG
+        Det[Spike detector] --> PG
+        Inv[Incident investigator<br/>LangGraph] --> PG
+        Setup[Setup job<br/>generate + load data, index documents] --> PG
+    end
+    API --> LLM[Language model<br/>Ollama locally or any<br/>OpenAI-compatible API]
+    Inv --> LLM
+    GH[GitHub Actions<br/>tests, build, uptime check] -. green checks .-> Server
 ```
 
-This writes six CSVs into `data/raw/`. Load each one into the matching table in the `novaflow` database. I used pgAdmin's import tool.
+## Engineering
 
-4. Build the document index:
+- **One AI switch** (`scripts/llm.py`): local Ollama on a laptop, or any OpenAI-compatible API (Groq, Gemini) on the server, set by environment variables. Rate limits are retried. A public site gets a daily run cap so a free quota is not used up.
+- **One command to build the database** (`scripts/setup_database.py`): generates the data with a fixed seed, loads it with COPY, writes and embeds the documents. Replaces loading CSVs by hand.
+- **CI** (`.github/workflows/tests.yml`), on every push:
+  - unit tests;
+  - integration tests of the real API against a real PostgreSQL built from scratch;
+  - a dashboard build;
+  - a Docker build that must start and answer.
+- **Continuous deployment**, pull-based (`deploy/update.sh`). The server checks every 5 minutes and deploys a new commit only after all of its checks passed. If the new version is unhealthy, it rolls back. GitHub never needs SSH access to the server.
+- **Monitoring**:
+  - every background service writes a heartbeat, shown in the Live tab;
+  - `/health` checks the database;
+  - a GitHub Actions job checks the live site every 30 minutes and alerts by email (and Telegram if configured).
+- **MCP server** with 8 tools, so Claude Desktop can query the same data (`docs/mcp-setup.md`).
 
-```powershell
-python scripts/index_documents.py
+## Accuracy
+
+`python scripts/evaluate.py` runs the agent on every month that has a three-month baseline and scores each report by code:
+
+- **Confidence:** High for October, Low for calm months.
+- **Finding:** names the payment link in October, invents nothing elsewhere.
+- **Numbers:** every number is verifiable.
+- **No causal overclaiming.**
+- **All rule checks passed.**
+- **Source:** cites incident INC-007 for October.
+
+The full results are in the Accuracy tab and in `reports/evaluation_*.json`.
+
+## Run it
+
+**Everything at once with Docker:**
+
+```bash
+cp deploy/env.example deploy/.env      # set DB_PASSWORD; for local use set SITE_ADDRESS=:80 and LLM_PROVIDER=ollama
+cd deploy && docker compose up -d --build
 ```
 
-5. Download the model:
+The first start generates and loads the data (about a minute), then the site is on port 80.
+
+**Development on a laptop** (Python 3.12, Node 20, PostgreSQL, [Ollama](https://ollama.com)):
 
 ```powershell
+python -m venv venv; .\venv\Scripts\Activate.ps1; pip install -r requirements.txt
+copy .env.example .env                 # fill in the database settings
+python scripts/setup_database.py       # data, tables, documents, embeddings
 ollama pull llama3.1:8b
+uvicorn backend.main:app --reload      # API on :8000
+cd frontend; npm install; npm run dev  # dashboard on :5173
 ```
 
-## Running it
+Tests: `pytest` (unit). With a database, `INTEGRATION=1 pytest tests/integration` runs the integration tests.
 
-I use three terminals.
+### Settings
 
-Backend (runs at http://127.0.0.1:8000, with API docs at /docs):
-
-```powershell
-uvicorn backend.main:app --reload
-```
-
-Dashboard (Vite prints the address, usually http://localhost:5173):
-
-```powershell
-cd frontend
-npm install
-npm run dev
-```
-
-Agent on its own, without the dashboard (optional):
-
-```powershell
-python scripts/investigate_graph.py
-```
-
-Make sure Ollama is running in the background first.
-
-To run the tests:
-
-```powershell
-pytest
-```
+| Variable | Meaning |
+|---|---|
+| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | PostgreSQL |
+| `LLM_PROVIDER` | `ollama` (default) or `openai` for any OpenAI-compatible API |
+| `OLLAMA_URL`, `OLLAMA_MODEL` | local model, default `llama3.1:8b` |
+| `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` | hosted model. Keep the key in `.env`, never in code |
+| `LIVE_RUNS`, `MAX_RUNS_PER_DAY` | turn new investigations off, or cap them per day |
+| `SITE_ADDRESS`, `CORS_ORIGINS` | public address for HTTPS |
 
 ## Known limitations
 
-- It is slow. On my laptop one investigation takes several minutes, and the small model writes worse than the big hosted ones. That is why the code handles the numbers.
-- The rule checks are not perfect. The "root cause overstated" check wrongly flags sentences like "identify the root cause" in the recommendation. The report can also say a check passed when that check never ran. I know about both and chose not to fix them yet.
-- The data is synthetic. This shows the method works on data I built for the test. It says nothing about how it would do on real company data.
-- The report is not guaranteed to be correct. The wording comes from the model and is only checked by rules, so read the evidence before acting on it. The dashboard says the same thing.
+- **The data is synthetic.** The method works on data built to test it; that says nothing about messy real company data.
+- **A small local model is slow and writes less well.** That is why code does the numbers and rules check the wording.
+- **The rule checks catch common mistakes, not every one.** A report can be fluent and still miss something, so the dashboard shows the evidence next to it.
+- **Association, not proof.** The agent says "linked to", never "caused by".
 
-## What is next
+## Folders
 
-GitHub Actions to run the tests on every push, Docker packaging, and some monitoring of the runs.
+- `backend/`: FastAPI: data endpoints, document search, investigations, live status, audit trail, accuracy, uploads.
+- `scripts/`: the data generators, database setup, document indexing, agent (`investigate_graph.py`), checks, AI switch, evaluation and profit bridge.
+- `worker/`, `simulator/`: the real-time pipeline.
+- `frontend/`: the React dashboard.
+- `deploy/`: Docker Compose, server settings template, auto-deploy script.
+- `tests/`: unit tests, and `tests/integration` against a real database.
+- `mcp_server/`: the MCP server.
+- `reports/`: saved reports, audit records, accuracy results.
