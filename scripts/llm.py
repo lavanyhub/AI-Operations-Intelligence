@@ -92,11 +92,23 @@ def _openai(messages, temperature, timeout, tries=4):
     raise LLMError("The model API kept rate limiting the request.")
 
 
+# Some models write typographic look-alikes: non-breaking hyphens ("INC\u2011007"), narrow no-break
+# spaces ("October\u202f1") and zero-width spaces. They read the same to a person but break every
+# rule that looks for "INC-007" or "October 1", so they are turned into plain characters here.
+PLAIN = str.maketrans({"\u2010": "-", "\u2011": "-", "\u2012": "-", "\u2212": "-",
+                       "\u00a0": " ", "\u202f": " ", "\u2007": " ", "\u2009": " ", "\u200a": " ",
+                       "\u2002": " ", "\u2003": " ", "\u200b": None, "\u2060": None, "\ufeff": None})
+
+
+def plain(text):
+    return text.translate(PLAIN)
+
+
 def chat(messages, temperature=0, timeout=600):
     """messages: [{"role": "system"|"user"|"assistant", "content": "..."}]. Returns the reply text."""
     if provider() == "openai":
-        return _openai(messages, temperature, timeout)
-    return _ollama(messages, temperature, timeout)
+        return plain(_openai(messages, temperature, timeout))
+    return plain(_ollama(messages, temperature, timeout))
 
 
 if __name__ == "__main__":

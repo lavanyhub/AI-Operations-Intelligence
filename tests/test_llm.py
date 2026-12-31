@@ -77,3 +77,13 @@ def test_other_http_errors_become_llm_error(monkeypatch):
         llm.chat([{"role": "user", "content": "x"}])
     assert "401" in str(e.value)
     assert isinstance(e.value, OSError)       # callers that catch OSError keep working
+
+
+def test_look_alike_characters_become_plain(monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "openai")
+    monkeypatch.setenv("LLM_API_KEY", "k")
+    monkeypatch.setenv("LLM_MODEL", "m")
+    reply = "Linked to the October\u202f1 release (INC\u2011007), a 14\u2011day\u00a0window.\u200b"
+    monkeypatch.setattr(llm, "_post", lambda *a: {"choices": [{"message": {"content": reply}}]})
+    out = llm.chat([{"role": "user", "content": "x"}])
+    assert out == "Linked to the October 1 release (INC-007), a 14-day window."
