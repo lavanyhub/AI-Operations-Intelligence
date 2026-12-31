@@ -49,6 +49,10 @@ services:
 
   api:
     <<: *app
+    # the volume keeps runs made on the server; reports and accuracy results from the repo are added on start
+    command: >-
+      sh -c "cp -rn reports_seed/. reports/; cp -f reports_seed/evaluation_*.json reports/ 2>/dev/null;
+      exec uvicorn backend.main:app --host 0.0.0.0 --port 8000"
     volumes: ["reports:/app/reports", "uploads:/app/data/uploads"]
 
   worker:

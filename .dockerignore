@@ -12,5 +12,4 @@ data/raw
 data/uploads
 frontend/node_modules
 frontend/dist
-reports/audit
 *.dump

@@ -107,7 +107,8 @@ def investigate(conn, incident_id, started):
         analysis = result["text"] if result["ok"] else (
             "The model's text contained unsupported numbers, so it was left out.")
     except OSError:
-        analysis = "AI analysis is not available here. The model runs locally."
+        analysis = (f"AI analysis is not available: the model ({llm.describe()}) could not be reached "
+                    "or has no API key on this server. The evidence above was calculated by code.")
     report = f"INCIDENT {incident_id}\n\nEvidence:\n{facts}\n\nAnalysis:\n{analysis}"
     conn.execute("INSERT INTO live_reports (incident_id, report) VALUES (%s, %s)",
                  (incident_id, report))

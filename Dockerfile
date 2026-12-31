@@ -21,6 +21,8 @@ RUN pip install --no-cache-dir -r requirements-docker.txt
 RUN python -c "from fastembed import TextEmbedding; TextEmbedding('BAAI/bge-small-en-v1.5')"
 COPY . .
 COPY --from=dashboard /web/dist frontend/dist
+# reports from the repo, copied into the reports volume when the API starts (see compose.yml)
+RUN cp -r reports reports_seed
 RUN useradd --create-home app && mkdir -p data/raw data/uploads reports/audit && chown -R app /app
 USER app
 EXPOSE 8000
