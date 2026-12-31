@@ -428,7 +428,7 @@ body {
 }
 
 /* reading progress along the top */
-.progress {
+.readbar {
   position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 50;
   transform-origin: 0 50%;
   background: linear-gradient(90deg, var(--blue), var(--teal), var(--violet), var(--amberx), var(--rose));
@@ -473,7 +473,7 @@ body {
 .chip:hover { background: rgba(255, 255, 255, 0.2); transform: translateY(-1px); }
 
 /* each section */
-.sec { padding: 40px 36px 8px; max-width: 1240px; scroll-margin-top: 0; }
+.sec { padding: 40px 36px 8px; max-width: 1240px; scroll-margin-top: -12px; }
 .sec-head {
   display: flex; align-items: flex-end; justify-content: space-between; gap: 20px;
   padding: 18px 22px; margin-bottom: 20px; border-radius: 14px;
@@ -518,7 +518,7 @@ body {
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .sec, .sec .sec-head { opacity: 1; transform: none; transition: none; }
-  .progress { transition: none; }
+  .readbar { transition: none; }
 }
 @media (max-width: 960px) {
   .hero { margin: 16px 16px 4px; padding: 24px 20px; }
