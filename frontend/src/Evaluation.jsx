@@ -11,8 +11,8 @@ const COLS = [
 ];
 
 function Cell({ v }) {
-  if (v === null || v === undefined) return <td className="muted">n/a</td>;
-  return <td className={v ? "cell-ok" : "cell-bad"}>{v ? "pass" : "fail"}</td>;
+  if (v === null || v === undefined) return <td className="na">n/a</td>;
+  return <td className={v ? "cell-ok" : "cell-bad"}><span>{v ? "Pass" : "Fail"}</span></td>;
 }
 
 export default function Evaluation() {
@@ -31,12 +31,12 @@ export default function Evaluation() {
       </p>
       {data.map((e) => (
         <section className="card" key={e.model + e.run_at}>
-          <div className="live-head">
+          <div className="scorehead">
+            <div><div className="score">{e.months_correct}/{e.months}</div><span className="muted small">months right</span></div>
             <div>
-              <h2>{e.model}</h2>
-              <p className="muted small">Run {when(e.run_at)}, code version <code>{e.commit || "?"}</code>, about {e.avg_seconds} s and {e.avg_attempts} attempts per month</p>
+              <h2 style={{ margin: 0 }}>{e.model}</h2>
+              <p className="muted small">Overall {e.overall_score}%. Run {when(e.run_at)}{e.commit ? `, code version ${e.commit}` : ""}; about {e.avg_seconds} s and {e.avg_attempts} attempts per month.</p>
             </div>
-            <div className="num"><div className="score">{e.overall_score}%</div><span className="muted small">{e.months_correct} of {e.months} months right</span></div>
           </div>
           <div className="table-wrap">
             <table>

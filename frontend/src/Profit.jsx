@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { API, fmt } from "./api.js";
+import Select from "./Select.jsx";
 
 const FIELDS = [
   ["date", "Order date", /date|time|day/i],
@@ -99,8 +100,9 @@ export default function Profit() {
         Why did profit change between two periods? Upload sales rows (one row per sale) and the profit change is split
         into volume, price and cost effects, per product. Plain arithmetic, no AI.
       </p>
-      <section className="card">
-        <h2>1. Your data</h2>
+      <div className="steps2">
+      <section className="card step-card">
+        <h2><span className="step-no">1</span>Your data</h2>
         <div className="row-gap">
           <input type="file" accept=".csv" aria-label="Sales CSV file" onChange={(e) => e.target.files[0] && pick(e.target.files[0])} />
           <span className="muted">or</span>
@@ -112,10 +114,10 @@ export default function Profit() {
             <div className="map">
               {FIELDS.map(([k, label]) => (
                 <label key={k}>{label}
-                  <select value={map[k] || ""} onChange={(e) => setMap({ ...map, [k]: e.target.value })}>
-                    <option value="">Choose a column</option>
-                    {cols.map((c) => <option key={c}>{c}</option>)}
-                  </select>
+                  <Select label={label} value={map[k] || ""} placeholder="Choose a column"
+                    onChange={(v) => setMap({ ...map, [k]: v })}
+                    options={cols.map((c) => ({ value: c, label: c, tone: map[k] === c ? "ok" : undefined,
+                      note: Object.entries(map).some(([f, v]) => v === c && f !== k) ? "used" : undefined }))} />
                 </label>
               ))}
             </div>
@@ -125,17 +127,21 @@ export default function Profit() {
         {ds && <p className="hint">{fmt(ds.rows_used)} rows ready ({fmt(ds.rows_dropped)} unusable rows dropped), {ds.products} products, {ds.date_from} to {ds.date_to}.</p>}
       </section>
 
+      <section className={`card step-card ${ds && period ? "" : "off"}`}>
+        <h2><span className="step-no">2</span>Compare two periods</h2>
+        {!(ds && period) && <p className="muted">Load data in step 1 first.</p>}
       {ds && period && (
-        <section className="card">
-          <h2>2. Compare two periods</h2>
+        <>
           <div className="map">
             {[["before_start", "Before: from"], ["before_end", "Before: to"], ["after_start", "After: from"], ["after_end", "After: to"]].map(([k, l]) => (
               <label key={k}>{l}<input type="date" value={period[k]} min={ds.date_from} max={ds.date_to} onChange={(e) => setPeriod({ ...period, [k]: e.target.value })} /></label>
             ))}
           </div>
           <button className="run" onClick={run} disabled={busy}>Explain the change</button>
-        </section>
+        </>
       )}
+      </section>
+      </div>
       {err && <p role="alert" className="notice bad">{err}</p>}
       {res && <Bridge r={res} />}
     </div>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { API, getJSON, monthLabel } from "./api.js";
+import Select from "./Select.jsx";
 
 const FALLBACK_MONTHS = Array.from({ length: 10 }, (_, i) => `2026-${String(i + 1).padStart(2, "0")}`);
 
@@ -388,17 +389,19 @@ export default function Investigate() {
       <div className="grid">
         <main>
           <form className="ask" onSubmit={start}>
-            <label className="question">
-              Why did customer cancellations increase in{" "}
-              <select value={month} onChange={(e) => setMonth(e.target.value)}>
-                {months.map((m) => (
-                  <option key={m} value={m}>
-                    {monthLabel(m)}
-                  </option>
-                ))}
-              </select>
-              ?
-            </label>
+            <div className="question">
+              <span>Why did customer cancellations increase in</span>
+              <Select label="Month to investigate" value={month} onChange={setMonth}
+                options={months.map((m) => {
+                  const r = runs.find((x) => x.month === m && x.status === "running")
+                    || runs.find((x) => x.month === m && x.status === "done");
+                  return { value: m, label: monthLabel(m),
+                    tone: r ? (r.status === "running" ? "running" : "saved") : undefined,
+                    note: r ? (r.status === "running" ? "running now" : "report saved") : "not run yet" };
+                })}
+                legend={[["saved", "Report saved"], ["running", "Running now"]]} />
+              <span>?</span>
+            </div>
             <button className="run" type="submit" disabled={starting || running || (config && !config.live_runs)}>
               {running ? "Investigation running" : "Run investigation"}
             </button>

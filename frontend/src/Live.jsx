@@ -68,12 +68,14 @@ export default function Live() {
   const state = openIncident ? ["bad", "Incident open"] : d.total ? ["ok", "Normal"] : ["", "No traffic"];
   return (
     <div className="live">
-      <div className="live-head">
-        <p className="muted">
-          Simulated payments stream through Redis into PostgreSQL. A detector compares the last minute with the
-          normal rate and opens an incident on a spike; the agent then writes up the evidence. A short outage is
-          simulated every 30 minutes.
-        </p>
+      <div className={`band ${state[0] || "idle"}`}>
+        <div>
+          <b>{openIncident ? `Incident ${openIncident.id} is open` : d.total ? "All payments flowing normally" : "No traffic yet"}</b>
+          <p>
+            Payments stream through Redis into PostgreSQL. A detector compares the last minute with the normal rate and
+            opens an incident on a spike; the agent then writes up the evidence. A short outage is simulated every 30 minutes.
+          </p>
+        </div>
         <span className={`pill ${state[0]}`}>{state[1]}</span>
       </div>
       {err && <p role="alert" className="notice bad">Lost connection, retrying: {err}</p>}
